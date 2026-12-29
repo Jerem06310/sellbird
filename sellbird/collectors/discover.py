@@ -1125,6 +1125,21 @@ class OpenStreetMap(DiscoveryProvider):
         "lokanta": ['amenity=restaurant'],
         "meyhane": ['amenity=restaurant', 'amenity=bar'],
         "kafe": ['amenity=cafe'],
+        # French terms: storefronts and personal care
+        "coiff": ['shop=hairdresser'],
+        "barbier": ['hairdresser=barber', 'shop=barber'],
+        "boulanger": ['shop=bakery'],
+        "pâtisser": ['shop=pastry'],
+        "café": ['amenity=cafe'],
+        "snack": ['amenity=fast_food'],
+        "beauté": ['shop=beauty'],
+        "ongle": ['beauty=nails', 'shop=nails'],
+        "vêtement": ['shop=clothes', 'shop=boutique'],
+        "chaussure": ['shop=shoes'],
+        "fleuriste": ['shop=florist'],
+        "parfumerie": ['shop=perfumery', 'shop=cosmetics'],
+        "caviste": ['shop=wine'],
+        "animalerie": ['shop=pet'],
     }
 
     def _tags(self, term: str) -> list[str]:

@@ -5,6 +5,8 @@
 # Data
 data/
 *.db
+# Prospect exports (`sellbird export` writes prospects.csv here by default)
+*.csv
 
 # Python
 __pycache__/

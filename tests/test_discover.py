@@ -906,6 +906,17 @@ def test_unknown_provider_fails_loudly():
         asyncio.run(D.run_discovery(None, None, "nope"))
 
 
+@pytest.mark.parametrize("term, tag", [
+    ("coiffeur", "shop=hairdresser"), ("salon de coiffure", "shop=hairdresser"),
+    ("barbier", "hairdresser=barber"), ("boulangerie", "shop=bakery"),
+    ("pâtisserie", "shop=pastry"), ("Café", "amenity=cafe"),
+    ("snack", "amenity=fast_food"), ("institut de beauté", "shop=beauty"),
+    ("onglerie", "beauty=nails"), ("boutique de vêtements", "shop=clothes"),
+])
+def test_osm_understands_french_shop_names(term, tag):
+    assert tag in D.OpenStreetMap()._tags(term)
+
+
 @pytest.mark.asyncio
 async def test_overpass_throttling_is_an_error_not_an_empty_market(monkeypatch):
     """A silent [] on a 504 is indistinguishable from 'no businesses here',

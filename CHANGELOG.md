@@ -15,6 +15,13 @@ minor versions can still change behaviour.
   to `amenity=restaurant` and `amenity=cafe`, along with the Turkish
   `restoran`, `lokanta`, `meyhane` (restaurants and bars) and `kafe`.
 
+- **OpenStreetMap understands French shop names.** `coiffeur`, `barbier`,
+  `boulangerie`, `pâtisserie`, `café`, `snack`, `institut de beauté`,
+  `onglerie`, `boutique de vêtements` and a few other storefronts now map to
+  their OpenStreetMap categories.
+- **The company register CSV has a phone column**, for businesses with no
+  website or email.
+
 ### Fixed
 
 - **An Overpass refusal is an error, not an empty market.** Overpass answers

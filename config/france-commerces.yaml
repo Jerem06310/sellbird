@@ -1,0 +1,81 @@
+# Modèle de configuration : commerces de proximité en France.
+# Aucun secret ni donnée personnelle ici : ce dépôt est public. Le script
+# scripts/cloud_setup.sh le copie vers sellbird.local.yaml (ignoré par git),
+# et c'est dans cette copie que vont vos informations réelles.
+persona:
+  name: "Alex"
+  company: "Votre société"
+  role: "Commercial"
+  email: "contact@example.com"
+  linkedin: ""
+  tone: "simple, direct, respectueux, vouvoiement"
+
+product:
+  name: "Carte de fidélité digitale"
+  description: "Carte de fidélité digitale pour les commerçants de proximité en France"
+  pricing: "À compléter"
+  key_benefits:
+    - "À compléter après l'analyse du site"
+  objection_responses: {}
+  offer:
+    goal: "get_reply"
+
+icp:
+  industries:
+    - "coiffeur"
+    - "barbier"
+    - "boulangerie"
+    - "coffee shop"
+    - "restaurant"
+    - "snack"
+    - "institut de beauté"
+    - "onglerie"
+    - "boutique de vêtements"
+    - "pâtisserie"
+    - "magasin de chaussures"
+    - "fleuriste"
+    - "parfumerie"
+    - "caviste"
+    - "animalerie"
+  company_size: "1-20 employees"
+  titles: ["Gérant", "Gérante", "Propriétaire", "Fondateur", "Fondatrice"]
+  geography:
+    - "Paris, France"
+    - "Marseille, France"
+    - "Lyon, France"
+    - "Toulouse, France"
+    - "Nice, France"
+    - "Nantes, France"
+    - "Montpellier, France"
+    - "Strasbourg, France"
+    - "Bordeaux, France"
+    - "Lille, France"
+  # "latitude,longitude,rayon en km"
+  geo_coordinates:
+    "Paris, France": "48.8566,2.3522,6"
+    "Marseille, France": "43.2965,5.3698,8"
+    "Lyon, France": "45.7640,4.8357,6"
+    "Toulouse, France": "43.6047,1.4442,7"
+    "Nice, France": "43.7102,7.2620,7"
+    "Nantes, France": "47.2184,-1.5536,7"
+    "Montpellier, France": "43.6108,3.8767,7"
+    "Strasbourg, France": "48.5734,7.7521,7"
+    "Bordeaux, France": "44.8378,-0.5792,7"
+    "Lille, France": "50.6292,3.0573,7"
+
+channels:
+  email:
+    enabled: false          # aucun envoi, aucune boîte connectée
+    require_approval: true
+    send_to_risky: false
+  linkedin:
+    enabled: false
+
+usage:
+  max_daily_claude_percent: 30
+  heartbeat_interval_minutes: 60
+  quiet_hours: {start: "20:00", end: "08:00", timezone: "Europe/Paris"}
+
+compliance:
+  postal_address: ""
+  opt_out_line: "Pas intéressé ? Répondez-moi simplement et je ne vous écrirai plus."
