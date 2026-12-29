@@ -918,6 +918,38 @@ def test_osm_understands_french_shop_names(term, tag):
 
 
 @pytest.mark.asyncio
+async def test_osm_searches_a_french_department(monkeypatch):
+    monkeypatch.setattr(D.OpenStreetMap, "MIN_INTERVAL", 0.0)
+    bodies = []
+
+    def handler(request):
+        body = request.content.decode()
+        bodies.append(body)
+        if "admin_level=8" in body:
+            return httpx.Response(200, json={"elements": [
+                {"center": {"lat": 43.0, "lon": 7.0}, "tags": {"name": "Ville-A"}},
+                {"center": {"lat": 44.0, "lon": 7.0}, "tags": {"name": "Ville-B"}}]})
+        return httpx.Response(200, json={"elements": [
+            {"type": "node", "id": 1, "lat": 43.9, "lon": 7.0,
+             "tags": {"name": "Salon Un", "shop": "hairdresser",
+                      "website": "https://www.planity.com/salon-un"}},
+            {"type": "way", "id": 2, "center": {"lat": 43.1, "lon": 7.0},
+             "tags": {"name": "Salon Deux", "shop": "hairdresser"}}]})
+
+    provider = D.OpenStreetMap()
+    query = D.DiscoveryQuery(term="coiffeur", location="Dept", coordinate="dept:06")
+    async with _client(handler) as client:
+        out = await provider.fetch(client, {}, query)
+        await provider.fetch(client, {}, query)
+    assert [b.location for b in out] == ["Ville-B", "Ville-A"]
+    # A booking page is kept as a link but is neither a site nor a dedup key.
+    assert (out[0].domain, out[0].has_website) == ("", False)
+    assert out[0].website and out[0].identity() == "osm:node/1"
+    assert len(bodies) == 3, "communes are loaded once"
+    assert "(area.a)" in bodies[1] and "around" not in bodies[1]
+
+
+@pytest.mark.asyncio
 async def test_overpass_throttling_is_an_error_not_an_empty_market(monkeypatch):
     """A silent [] on a 504 is indistinguishable from 'no businesses here',
     which is how a throttled run gets mistaken for a clean one."""

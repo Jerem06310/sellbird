@@ -1142,6 +1142,41 @@ class OpenStreetMap(DiscoveryProvider):
         "animalerie": ['shop=pet'],
     }
 
+    # Booking and social pages many unrelated shops list as their website. The
+    # domain is the dedup key, so it must not merge or discard those shops.
+    SHARED_HOSTS = re.compile(
+        r"(^|\.)(planity|treatwell|facebook|instagram|linktr|tiktok)\.", re.I)
+
+    def __init__(self):
+        self._communes: dict[str, list[tuple[float, float, str]]] = {}
+
+    async def _load_communes(self, client, dept: str) -> list[tuple[float, float, str]]:
+        """(lat, lng, name) of each commune in a French department, once."""
+        if dept not in self._communes:
+            data = await self._ask(client, (
+                f"[out:json][timeout:{self.SERVER_TIMEOUT}];"
+                f'area["ref:INSEE"="{dept}"][admin_level=6]->.a;'
+                f"rel[boundary=administrative][admin_level=8](area.a);out tags center;"))
+            found = [
+                (el["center"]["lat"], el["center"]["lon"], el["tags"]["name"])
+                for el in data.get("elements") or []
+                if el.get("center") and (el.get("tags") or {}).get("name")]
+            if not found:
+                raise RuntimeError(f"OpenStreetMap knows no French department {dept!r}")
+            await asyncio.sleep(self.MIN_INTERVAL)
+            self._communes[dept] = found
+        return self._communes[dept]
+
+    @staticmethod
+    def _nearest_commune(el: dict, communes: list[tuple[float, float, str]]) -> str:
+        point = el.get("center") or el
+        if "lat" not in point or not communes:
+            return ""
+        lat, lng = point["lat"], point["lon"]
+        shrink = math.cos(math.radians(lat))
+        return min(communes, key=lambda c: (c[0] - lat) ** 2
+                   + ((c[1] - lng) * shrink) ** 2)[2]
+
     def _tags(self, term: str) -> list[str]:
         """The OSM tags that actually carry this kind of business, or none.
 
@@ -1169,15 +1204,56 @@ class OpenStreetMap(DiscoveryProvider):
                 f"OpenStreetMap has no category for {query.term!r}. It can only "
                 f"search mapped trades ({', '.join(sorted(self.TAG_MAP))}). Use a "
                 f"listings or SERP provider for this one.")
-        lat, lng, radius_km = (query.coordinate.split(",") + ["", "", ""])[:3]
-        radius_m = int(float(radius_km or 25) * 1000)
+        # "dept:06" searches a whole French department, by its INSEE code.
+        dept = re.fullmatch(r"dept:(\d{2,3}|2[AB])", query.coordinate.strip())
+        communes: list[tuple[float, float, str]] = []
+        if dept:
+            communes = await self._load_communes(client, dept[1])
+            area = f'area["ref:INSEE"="{dept[1]}"][admin_level=6]->.a;'
+            where = "area.a"
+        else:
+            lat, lng, radius_km = (query.coordinate.split(",") + ["", "", ""])[:3]
+            radius_m = int(float(radius_km or 25) * 1000)
+            area, where = "", f"around:{radius_m},{lat},{lng}"
         clauses = "".join(
-            f'node[{tag.split("=")[0]}={tag.split("=")[1]}](around:{radius_m},{lat},{lng});'
-            f'way[{tag.split("=")[0]}={tag.split("=")[1]}](around:{radius_m},{lat},{lng});'
+            f'node[{tag.split("=")[0]}={tag.split("=")[1]}]({where});'
+            f'way[{tag.split("=")[0]}={tag.split("=")[1]}]({where});'
             for tag in tags
         )
-        body = (f"[out:json][timeout:{self.SERVER_TIMEOUT}];({clauses});"
+        body = (f"[out:json][timeout:{self.SERVER_TIMEOUT}];{area}({clauses});"
                 f"out center {query.limit};")
+        data = await self._ask(client, body)
+
+        out = []
+        for el in data.get("elements") or []:
+            tags = el.get("tags") or {}
+            name = tags.get("name") or ""
+            if not name:
+                continue
+            site = tags.get("website") or tags.get("contact:website") or ""
+            domain = normalize_domain(site)
+            if self.SHARED_HOSTS.search(domain):
+                domain = ""
+            city = ", ".join(x for x in (tags.get("addr:city"),
+                                         tags.get("addr:state")) if x)
+            out.append(Business(
+                name=name,
+                domain=domain,
+                website=site,
+                phone=tags.get("phone") or tags.get("contact:phone") or "",
+                address=" ".join(x for x in (tags.get("addr:housenumber"),
+                                             tags.get("addr:street")) if x),
+                location=city or self._nearest_commune(el, communes) or query.location,
+                category=tags.get("craft") or tags.get("shop") or tags.get("office") or "",
+                has_website=bool(domain),
+                external_id=f"osm:{el.get('type')}/{el.get('id')}",
+                source_url=f"https://www.openstreetmap.org/{el.get('type')}/{el.get('id')}",
+                provider=self.key,
+            ))
+        return out
+
+    async def _ask(self, client, body: str) -> dict:
+        """One Overpass query, over the mirrors. Raises rather than guess."""
 
         # Overpass is a free volunteer service and throttles, 502s and times
         # out readily under load. Walk the mirrors, then RAISE: returning []
@@ -1226,30 +1302,7 @@ class OpenStreetMap(DiscoveryProvider):
         if problem:
             raise RuntimeError(f"Overpass refused the query: {str(problem)[:200]}")
 
-        out = []
-        for el in data.get("elements") or []:
-            tags = el.get("tags") or {}
-            name = tags.get("name") or ""
-            if not name:
-                continue
-            site = tags.get("website") or tags.get("contact:website") or ""
-            city = ", ".join(x for x in (tags.get("addr:city"),
-                                         tags.get("addr:state")) if x)
-            out.append(Business(
-                name=name,
-                domain=normalize_domain(site),
-                website=site,
-                phone=tags.get("phone") or tags.get("contact:phone") or "",
-                address=" ".join(x for x in (tags.get("addr:housenumber"),
-                                             tags.get("addr:street")) if x),
-                location=city or query.location,
-                category=tags.get("craft") or tags.get("shop") or tags.get("office") or "",
-                has_website=bool(site),
-                external_id=f"osm:{el.get('type')}/{el.get('id')}",
-                source_url=f"https://www.openstreetmap.org/{el.get('type')}/{el.get('id')}",
-                provider=self.key,
-            ))
-        return out
+        return data
 
 
 class ScavioProvider(DiscoveryProvider):

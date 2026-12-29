@@ -19,6 +19,10 @@ minor versions can still change behaviour.
   `boulangerie`, `pâtisserie`, `café`, `snack`, `institut de beauté`,
   `onglerie`, `boutique de vêtements` and a few other storefronts now map to
   their OpenStreetMap categories.
+- **OpenStreetMap can search a whole French department.** Set
+  `icp.geo_coordinates` to `"dept:06"` (the INSEE code) for a place; shops with
+  no city on the map get the nearest commune. Shops whose only website is a
+  shared booking or social page are no longer merged or dropped.
 - **The company register CSV has a phone column**, for businesses with no
   website or email.
 
